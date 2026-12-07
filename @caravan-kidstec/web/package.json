@@ -36,13 +36,13 @@
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",
-    "@line/bot-sdk": "^11.4.0",
+    "@line/bot-sdk": "^11.5.0",
     "next": "canary",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
+    "@biomejs/biome": "^2.6.10",
     "@happy-dom/global-registrator": "^20.14.6",
     "@playwright/test": "next",
     "@tailwindcss/postcss": "^4.3.5",

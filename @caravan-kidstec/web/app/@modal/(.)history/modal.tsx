@@ -36,6 +36,7 @@ export function Modal({
   const router = useRouter()
   const pathname: string = usePathname()
   const pathParts: string[] = pathname.split("/")
+  const isMovie = pathParts[2] === "movie"
   const history: EventDate[] =
     `/${pathParts[3]}` === KANTO.pathname ? KANTO_HISTORY : HIROSHIMA_HISTORY
   const eventDate: EventDate = history.find(
@@ -52,7 +53,6 @@ export function Modal({
     touchEnd: number
   }>({ touchStart: 0, touchEnd: 0 })
   const minSwipeDistance = 50
-  const [isWebkit, setIsWebkit] = useState(false)
 
   useEffect(() => {
     const userAgent = navigator.userAgent
@@ -60,24 +60,24 @@ export function Modal({
       safariRegex.test(userAgent) &&
       webkitRegex.test(userAgent) &&
       !edgeRegex.test(userAgent)
-    setIsWebkit(isWebkit)
+    const { height, overflowY, position } = document.body.style
 
     if (!dialogRef.current?.open) {
       dialogRef.current?.showModal()
-      document.body.style.height = "100vh"
-      document.body.style.overflowY = "hidden"
-      if (isWebkit) {
-        document.body.style.position = "fixed"
-      }
     }
-  })
+    document.body.style.height = "100vh"
+    document.body.style.overflowY = "hidden"
+    if (isWebkit) {
+      document.body.style.position = "fixed"
+    }
+    return () => {
+      document.body.style.height = height
+      document.body.style.overflowY = overflowY
+      document.body.style.position = position
+    }
+  }, [])
 
   function closeModal() {
-    document.body.style.height = "auto"
-    document.body.style.overflowY = "auto"
-    if (isWebkit) {
-      document.body.style.position = "static"
-    }
     router.back()
   }
 
@@ -96,7 +96,7 @@ export function Modal({
   }
 
   function onTouchEnd() {
-    if (touchState.touchStart === 0 || touchState.touchEnd === 0) {
+    if (isMovie || touchState.touchStart === 0 || touchState.touchEnd === 0) {
       return
     }
 
@@ -221,18 +221,16 @@ export function Modal({
           {children}
         </ViewTransition>
         <div
-          className={`flex gap-2 items-center justify-between${pathParts[2] === "movie" ? " flex-row-reverse" : ""}`}
+          className={`flex gap-2 items-center justify-between${isMovie ? " flex-row-reverse" : ""}`}
         >
           <strong
-            className={`flex items-center text-base sm:w-26${pathParts[2] === "movie" ? " hidden" : ""}`}
+            className={`flex items-center text-base sm:w-26${isMovie ? " hidden" : ""}`}
           >
             <sup>{indexOfPicture + 1}</sup>
             <SlashIcon className="size-6" />
             <sub>{eventDate.pictures.length}</sub>
           </strong>
-          <div
-            className={`flex gap-4 sm:gap-6${pathParts[2] === "movie" ? " hidden" : ""}`}
-          >
+          <div className={`flex gap-4 sm:gap-6${isMovie ? " hidden" : ""}`}>
             <button
               type="button"
               onClick={() =>

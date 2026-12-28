@@ -1,7 +1,6 @@
 [tools]
 bun = "latest"
 rumdl = "latest"
-pitchfork = "latest"
 
 [tasks.fix]
 description = "Auto-fix with Biome, then rumdl on the markdown / MDX files"

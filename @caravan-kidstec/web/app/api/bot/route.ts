@@ -1,9 +1,4 @@
-import {
-  HTTPFetchError,
-  type MessageAPIResponseBase,
-  validateSignature,
-  type webhook,
-} from "@line/bot-sdk"
+import { HTTPFetchError, validateSignature, type webhook } from "@line/bot-sdk"
 import { client } from "@/app/lib/line"
 
 export function GET(): Response {
@@ -14,55 +9,64 @@ export function GET(): Response {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const body: ArrayBuffer = await request.arrayBuffer()
-  const buffer: Buffer = Buffer.from(body)
-
-  const errorMessage: string = validateRequest(request, buffer)
-  if (errorMessage) {
+  const signature = request.headers.get("x-line-signature")
+  const secret = process.env.CHANNEL_SECRET
+  if (!secret) {
     return Response.json(
-      {
-        status: "error",
-        message: errorMessage,
-      },
+      { status: "error", message: "Webhook unavailable" },
+      { status: 503 },
+    )
+  }
+  if (!signature) {
+    return Response.json(
+      { status: "error", message: "No signature" },
+      { status: 400 },
+    )
+  }
+  const buffer = Buffer.from(await request.arrayBuffer())
+  if (!validateSignature(buffer, secret, signature)) {
+    return Response.json(
+      { status: "error", message: "signature validation failed" },
       { status: 400 },
     )
   }
 
-  const callbackRequest: webhook.CallbackRequest = JSON.parse(buffer.toString())
-  const events: webhook.Event[] = callbackRequest.events
+  let payload: unknown
+  try {
+    payload = JSON.parse(buffer.toString())
+  } catch {
+    return Response.json(
+      { status: "error", message: "Invalid JSON" },
+      { status: 400 },
+    )
+  }
+  if (
+    typeof payload !== "object" ||
+    payload === null ||
+    !("events" in payload) ||
+    !Array.isArray(payload.events)
+  ) {
+    return Response.json(
+      { status: "error", message: "Invalid events" },
+      { status: 400 },
+    )
+  }
+  const events: webhook.Event[] = payload.events
 
   const results = await Promise.all(
     events.map(async (event: webhook.Event) => {
       try {
-        await textEventHandler(event)
+        const replied = await textEventHandler(event)
+        return { status: replied ? "success" : "ignored" }
       } catch (error: unknown) {
         if (error instanceof HTTPFetchError) {
-          return Response.json(
-            {
-              status: "error",
-              message: error.body,
-              xLineRequestId: error.headers.get("x-line-request-id"),
-            },
-            { status: error.status },
-          )
-        }
-
-        if (error instanceof Error) {
-          return Response.json(
-            {
-              status: "error",
-              message: error.message,
-            },
-            { status: 500 },
-          )
-        }
-
-        return Response.json(
-          {
+          return {
             status: "error",
-          },
-          { status: 500 },
-        )
+            statusCode: error.status,
+            xLineRequestId: error.headers.get("x-line-request-id"),
+          }
+        }
+        return { status: "error", statusCode: 500 }
       }
     }),
   )
@@ -73,29 +77,13 @@ export async function POST(request: Request): Promise<Response> {
   })
 }
 
-function validateRequest(request: Request, buffer: Buffer): string {
-  const signature: string = request.headers.get("x-line-signature") || ""
-  if (!signature) {
-    return "No signature"
-  }
-
-  const secret: string = process.env.CHANNEL_SECRET || ""
-  if (!validateSignature(buffer, secret, signature)) {
-    return "signature validation failed"
-  }
-
-  return ""
-}
-
-async function textEventHandler(
-  event: webhook.Event,
-): Promise<MessageAPIResponseBase | undefined> {
+async function textEventHandler(event: webhook.Event): Promise<boolean> {
   if (event.type !== "message" || event.message.type !== "text") {
-    return
+    return false
   }
 
   if (!event.replyToken) {
-    return
+    return false
   }
 
   if (event.message.text.includes("参加申込")) {
@@ -108,5 +96,7 @@ async function textEventHandler(
         },
       ],
     })
+    return true
   }
+  return false
 }
